@@ -1,0 +1,1638 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>QLauncher</title>
+<!--
+  QLauncher
+  Original games: Copyright (c) 2026 Quabiccu
+  Individual projects are MIT-licensed where a LICENSE file is provided.
+
+  MIT License
+
+  Copyright (c) 2026 Quabiccu
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-->
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #04060b;
+    --panel: rgba(6, 10, 17, 0.84);
+    --line: rgba(255, 255, 255, 0.14);
+    --text: #edf3fb;
+    --muted: #a8b8cf;
+    --accent: #7cc3ff;
+    --accent-2: #8ff0d2;
+    --warning: #ffd28a;
+    --danger: #ff9c9c;
+    --shadow: 0 24px 80px rgba(0, 0, 0, 0.38);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+
+  [hidden] { display: none !important; }
+
+  #game {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #000;
+    display: block;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+    transform-origin: top left;
+  }
+
+  #game.ready {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  #launcherOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    overflow: auto;
+    padding: 24px;
+    background:
+      radial-gradient(circle at 12% 10%, rgba(72, 151, 255, 0.20), transparent 32%),
+      radial-gradient(circle at 88% 16%, rgba(95, 255, 196, 0.12), transparent 24%),
+      radial-gradient(circle at 50% 92%, rgba(255, 255, 255, 0.06), transparent 28%),
+      linear-gradient(180deg, #04060b, #07101d 52%, #04060b);
+    background-size: 160% 160%;
+    animation: launcherBackground 18s ease-in-out infinite;
+  }
+
+  @keyframes launcherBackground {
+    0% { background-position: 0% 0%; }
+    50% { background-position: 100% 45%; }
+    100% { background-position: 0% 0%; }
+  }
+
+  .shell { width: min(1220px, 100%); margin: 0 auto; }
+
+  .topbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .logo {
+    width: 62px;
+    height: 62px;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    border-radius: 18px;
+    font-size: 30px;
+    font-weight: 800;
+    color: #04101b;
+    background: linear-gradient(135deg, #ffffff, var(--accent) 45%, var(--accent-2));
+    box-shadow: 0 14px 34px rgba(124, 195, 255, 0.22);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(34px, 5vw, 64px);
+    line-height: 0.98;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    background: linear-gradient(90deg, #ffffff, var(--accent) 46%, var(--accent-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .subtitle {
+    margin: 9px 0 0;
+    color: var(--muted);
+    line-height: 1.55;
+    max-width: 920px;
+  }
+
+  .topActions { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 8px; }
+
+  button, .linkButton {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: linear-gradient(180deg, rgba(255,255,255,0.11), rgba(255,255,255,0.045));
+    color: var(--text);
+    padding: 12px 15px;
+    border-radius: 14px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 14px;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    white-space: nowrap;
+  }
+
+  button:hover:not(:disabled), .linkButton:hover {
+    transform: translateY(-1px);
+    border-color: rgba(124, 195, 255, 0.72);
+    background: linear-gradient(180deg, rgba(124,195,255,0.18), rgba(255,255,255,0.05));
+    box-shadow: 0 10px 26px rgba(124,195,255,0.10);
+  }
+
+  button:active:not(:disabled), .linkButton:active { transform: translateY(0) scale(0.99); }
+
+  button:disabled { opacity: 0.55; cursor: wait; }
+
+  .primary {
+    background: linear-gradient(90deg, rgba(124,195,255,0.30), rgba(143,240,210,0.22));
+    border-color: rgba(124,195,255,0.42);
+    font-weight: 700;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--panel);
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,0.08);
+    backdrop-filter: blur(16px);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 250px;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(124, 195, 255, 0.34);
+    box-shadow: 0 32px 90px rgba(0,0,0,0.44), 0 0 0 1px rgba(124,195,255,0.08), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+
+  .cardTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .cardIcon {
+    width: 46px;
+    height: 46px;
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+    border-radius: 15px;
+    background: rgba(255,255,255,0.055);
+    border: 1px solid rgba(255,255,255,0.10);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.07);
+  }
+
+  .card h2 { margin: 0; font-size: 22px; line-height: 1.1; }
+
+  .card .desc {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.52;
+    flex: 1;
+    font-size: 13.5px;
+  }
+
+  .badges { display: flex; flex-wrap: wrap; gap: 7px; }
+
+  .badge {
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.045);
+    color: #d7e3f5;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+
+  .badge.warn { color: var(--warning); border-color: rgba(255, 210, 138, 0.35); }
+  .badge.good { color: var(--accent-2); border-color: rgba(143, 240, 210, 0.35); }
+
+  .cardActions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cardActions button, .cardActions .linkButton { padding: 10px 12px; border-radius: 12px; font-size: 13px; }
+
+  .panel {
+    width: min(880px, 100%);
+    margin: 7vh auto 0;
+    padding: clamp(22px, 3vw, 36px);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--panel);
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,0.08);
+    backdrop-filter: blur(18px);
+  }
+
+  .panel h2 { margin: 0 0 10px; font-size: clamp(26px, 3.4vw, 42px); }
+  .panel p { margin: 8px 0; color: var(--muted); line-height: 1.6; }
+
+  #loadingDescription { white-space: pre-line; }
+
+  .loadingRow {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .spinner {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    margin-top: 2px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.18);
+    border-top-color: var(--accent);
+    animation: spin 0.9s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #progressWrap {
+    margin-top: 18px;
+    height: 12px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255,255,255,0.10);
+    opacity: 0;
+    transform: translateY(3px);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+
+  #progressWrap.show { opacity: 1; transform: translateY(0); }
+
+  #progressBar {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transition: width 0.14s linear;
+  }
+
+  #status {
+    flex: 1;
+    min-height: 1.6em;
+    color: var(--muted);
+    line-height: 1.5;
+    white-space: pre-line;
+  }
+
+  #status.error { color: var(--danger); }
+  #status.warn { color: var(--warning); }
+
+  #directLink { color: var(--accent); text-decoration: underline; }
+
+  .controls {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    opacity: 0.97;
+    padding: 7px;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,0.09);
+    background: rgba(4, 6, 11, 0.42);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 16px 44px rgba(0,0,0,0.28);
+  }
+
+  .controls:hover { opacity: 1; }
+
+  .controls .menu {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: calc(100vw - 24px);
+  }
+
+  .controls.collapsed .menu { display: none; }
+
+  #menuToggle { display: none; font-size: 16px; padding: 10px 12px; }
+  .controls.collapsed #menuToggle { display: inline-flex; }
+
+  .controls button {
+    padding: 9px 11px;
+    border-radius: 12px;
+    font-size: 13px;
+    background: rgba(5, 8, 14, 0.72);
+  }
+
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%) translateY(14px);
+    z-index: 55;
+    max-width: calc(100vw - 32px);
+    padding: 12px 15px;
+    border-radius: 15px;
+    border: 1px solid rgba(255,255,255,0.13);
+    background: rgba(5, 8, 14, 0.84);
+    color: var(--text);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 18px 50px rgba(0,0,0,0.30);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.24s ease, transform 0.24s ease;
+    line-height: 1.45;
+    font-size: 13px;
+  }
+
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .modalBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.62);
+    backdrop-filter: blur(7px);
+  }
+
+  .modal {
+    width: min(94vw, 900px);
+    max-height: 84vh;
+    overflow: auto;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: #081019;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.45);
+  }
+
+  .modal h2 { margin: 0 0 12px; font-size: 24px; }
+
+  .modal pre {
+    margin: 0;
+    white-space: pre-wrap;
+    color: #c8d5e8;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .modal .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+
+  code {
+    background: rgba(255,255,255,0.08);
+    padding: 2px 6px;
+    border-radius: 7px;
+  }
+
+  .footer {
+    margin-top: 20px;
+    color: rgba(168,184,207,0.72);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+
+<iframe
+  id="game"
+  title="QLauncher game view"
+  src="about:blank"
+  allow="autoplay; fullscreen; pointer-lock; gamepad; xr-spatial-tracking; clipboard-read; clipboard-write"
+  allowfullscreen
+></iframe>
+
+<div id="launcherOverlay">
+  <div class="shell">
+    <div id="homeView">
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo">Q</div>
+          <div>
+            <h1>QLauncher</h1>
+            <p class="subtitle">
+              Choose a Quabiccu project: Relaria, Hyperia, or FortCraft.
+              For Relaria V1, if the start button is too low, press the − zoom-out button.
+            </p>
+          </div>
+        </div>
+        <div class="topActions">
+          <button id="licenseOpenBtn">License</button>
+          <a class="linkButton" href="https://github.com/Quabiccu" target="_blank" rel="noopener noreferrer">Quabiccu on GitHub</a>
+        </div>
+      </div>
+
+      <div id="cards" class="grid"></div>
+
+      <div class="footer">
+        Unofficial convenience launcher. Original projects remain copyrighted to Quabiccu and are used under their provided MIT terms where applicable.
+      </div>
+    </div>
+
+    <div id="loadingView" hidden>
+      <div class="panel">
+        <h2 id="loadingTitle">Loading…</h2>
+        <p id="loadingDescription"></p>
+        <div id="progressWrap"><div id="progressBar"></div></div>
+        <div class="loadingRow">
+          <div class="spinner"></div>
+          <div id="status"></div>
+        </div>
+        <a id="directLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Open direct link in a new tab</a>
+        <div class="actions" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:18px;">
+          <button id="cancelLoadBtn">Back to launcher</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="controls" class="controls" hidden>
+  <button id="menuToggle" title="Open QLauncher menu">☰</button>
+
+  <div id="menuButtons" class="menu">
+    <button id="homeBtn" class="primary">Launcher</button>
+    <button id="zoomOutBtn" title="Zoom out">−</button>
+    <button id="zoomInBtn" title="Zoom in">+</button>
+    <button id="fixViewBtn">Fix view</button>
+    <button id="controlsLicenseBtn">License</button>
+    <button id="hideMenuBtn" title="Collapse menu">Hide</button>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<div id="licenseModal" class="modalBackdrop" hidden>
+  <div class="modal">
+    <h2>MIT License — Quabiccu projects</h2>
+    <pre>MIT License
+
+Copyright (c) 2026 Quabiccu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+    <div class="actions">
+      <button id="licenseCloseBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const VERSIONS = [
+    {
+      id: "relaria-v1",
+      name: "Relaria V1",
+      icon: "⛏️",
+      sourceLabel: "CodePen prototype",
+      description: "Original public Relaria CodePen build. If the start button appears too low, press the − zoom-out button.",
+      launchHint: "If the start button is too low, press the − zoom-out button.",
+      type: "codepen",
+      badges: ["CodePen", "Prototype", "Zoom-out fix"],
+      launchUrl: "https://codepen.io/Quabiccu/full/dPNNBJa",
+      altLaunchUrl: "https://codepen.io/Quabiccu/embed/dPNNBJa?height=100%25&theme-id=dark&default-tab=result&editable=false&user=Quabiccu",
+      altLabel: "Embed mode",
+      repoUrl: "https://codepen.io/Quabiccu/pen/dPNNBJa",
+      directLabel: "Open CodePen full view",
+      defaultZoom: 0.76,
+      altDefaultZoom: 0.76
+    },
+    {
+      id: "relaria-v2-open",
+      name: "Relaria V2-Open",
+      icon: "🧪",
+      sourceLabel: "GitHub source project",
+      description: "Direct runner: downloads the official source ZIP, transpiles it in-browser with the modern React JSX runtime, and boots the game.",
+      type: "v2open",
+      badges: ["Source", "Direct runner", "React JSX fix", "Three.js"],
+      repoUrl: "https://github.com/Quabiccu/Relaria-V2-Open",
+      zipUrl: "https://cdn.jsdelivr.net/gh/Quabiccu/Relaria-V2-Open@main/Relaria-V2-Open.zip",
+      stackblitzUrl: "https://stackblitz.com/github/Quabiccu/Relaria-V2-Open",
+      defaultZoom: 1
+    },
+    {
+      id: "relaria-v2-13",
+      name: "Relaria V2.13",
+      icon: "🏰",
+      sourceLabel: "GitHub single-file build",
+      description: "Built upon the V2-Open foundation. Waves, gamemodes, castles improved, introductory Spanish and Turkish support.",
+      type: "single-file",
+      badges: ["Single HTML", "GitHub", "MIT"],
+      urls: [
+        "https://cdn.jsdelivr.net/gh/Quabiccu/Relaria-V2.13@main/index(2).html",
+        "https://raw.githubusercontent.com/Quabiccu/Relaria-V2.13/main/index(2).html"
+      ],
+      repoUrl: "https://github.com/Quabiccu/Relaria-V2.13",
+      defaultZoom: 1
+    },
+    {
+      id: "relaria-v2-15",
+      name: "Relaria V2.15",
+      icon: "🌆",
+      sourceLabel: "GitHub single-file build",
+      description: "An open world voxel sandbox game defined by abandoned cities, supernatural mode, and overworld castles. Introduces Black Cordial Dust.",
+      type: "single-file",
+      badges: ["Single HTML", "GitHub", "MIT", "Latest Relaria"],
+      urls: [
+        "https://cdn.jsdelivr.net/gh/Quabiccu/Relaria-V2.15@main/Relaria-V2.15.html",
+        "https://raw.githubusercontent.com/Quabiccu/Relaria-V2.15/main/Relaria-V2.15.html"
+      ],
+      repoUrl: "https://github.com/Quabiccu/Relaria-V2.15",
+      defaultZoom: 1
+    },
+    {
+      id: "hyperia",
+      name: "Hyperia",
+      icon: "❄️",
+      sourceLabel: "GitHub single-file build",
+      description: "A northern voxel world with auroras, snow, dappled forests, teleportation, creative mode, and survival mode.",
+      type: "single-file",
+      badges: ["Single HTML", "GitHub", "MIT", "Aurora"],
+      urls: [
+        "https://cdn.jsdelivr.net/gh/Quabiccu/Hyperia@main/Hyperia.html",
+        "https://raw.githubusercontent.com/Quabiccu/Hyperia/main/Hyperia.html"
+      ],
+      repoUrl: "https://github.com/Quabiccu/Hyperia",
+      defaultZoom: 1
+    },
+    {
+      id: "fortcraft",
+      name: "FortCraft",
+      icon: "🧱",
+      sourceLabel: "Fortran / JS experiment",
+      description: "A historical test game: the first Minecraft clone originally written in Fortran, later translated into JavaScript.",
+      type: "single-file",
+      badges: ["Single HTML", "Fortran", "GitHub", "MIT"],
+      urls: [
+        "https://cdn.jsdelivr.net/gh/Quabiccu/FortCraft@main/fortcraft.html",
+        "https://raw.githubusercontent.com/Quabiccu/FortCraft/main/fortcraft.html"
+      ],
+      repoUrl: "https://github.com/Quabiccu/FortCraft",
+      defaultZoom: 1
+    }
+  ];
+
+  const CACHE_NAME = "qlauncher-cache-v1";
+  const JSZIP_URL = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+  const TYPESCRIPT_URL = "https://cdn.jsdelivr.net/npm/typescript@5.9.3/lib/typescript.min.js";
+  const V2_OPEN_ZIP_URLS = [
+    "https://cdn.jsdelivr.net/gh/Quabiccu/Relaria-V2-Open@main/Relaria-V2-Open.zip",
+    "https://raw.githubusercontent.com/Quabiccu/Relaria-V2-Open/main/Relaria-V2-Open.zip"
+  ];
+
+  const els = {
+    game: document.getElementById("game"),
+    launcherOverlay: document.getElementById("launcherOverlay"),
+    homeView: document.getElementById("homeView"),
+    loadingView: document.getElementById("loadingView"),
+    cards: document.getElementById("cards"),
+    loadingTitle: document.getElementById("loadingTitle"),
+    loadingDescription: document.getElementById("loadingDescription"),
+    progressWrap: document.getElementById("progressWrap"),
+    progressBar: document.getElementById("progressBar"),
+    status: document.getElementById("status"),
+    directLink: document.getElementById("directLink"),
+    cancelLoadBtn: document.getElementById("cancelLoadBtn"),
+    controls: document.getElementById("controls"),
+    menuToggle: document.getElementById("menuToggle"),
+    homeBtn: document.getElementById("homeBtn"),
+    zoomOutBtn: document.getElementById("zoomOutBtn"),
+    zoomInBtn: document.getElementById("zoomInBtn"),
+    fixViewBtn: document.getElementById("fixViewBtn"),
+    licenseOpenBtn: document.getElementById("licenseOpenBtn"),
+    controlsLicenseBtn: document.getElementById("controlsLicenseBtn"),
+    hideMenuBtn: document.getElementById("hideMenuBtn"),
+    licenseModal: document.getElementById("licenseModal"),
+    licenseCloseBtn: document.getElementById("licenseCloseBtn"),
+    toast: document.getElementById("toast")
+  };
+
+  let objectUrl = null;
+  let currentLoadToken = 0;
+  let zoomLevel = 1;
+  let currentVersion = null;
+  let toastTimer = null;
+  const loadedScripts = new Map();
+
+  function showLoadingView() {
+    els.launcherOverlay.hidden = false;
+    els.loadingView.hidden = false;
+  }
+
+  function setStatus(text, mode = "") {
+    els.status.textContent = text;
+    els.status.className = mode;
+    els.directLink.hidden = true;
+  }
+
+  function updateProgress(percent) {
+    els.progressWrap.classList.add("show");
+    els.progressBar.style.width = `${Math.max(0, Math.min(100, percent)).toFixed(2)}%`;
+  }
+
+  function showToast(message, ms = 5200) {
+    els.toast.textContent = message;
+    els.toast.hidden = false;
+    requestAnimationFrame(() => els.toast.classList.add("show"));
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      els.toast.classList.remove("show");
+      setTimeout(() => { els.toast.hidden = true; }, 260);
+    }, ms);
+  }
+
+  function applyZoom() {
+    const base = 100 / zoomLevel;
+    els.game.style.transform = `scale(${zoomLevel})`;
+    els.game.style.transformOrigin = "top left";
+    els.game.style.width = `${base}%`;
+    els.game.style.height = `${base}%`;
+  }
+
+  function setZoom(nextZoom) {
+    zoomLevel = Math.max(0.5, Math.min(1.6, Number(nextZoom) || 1));
+    applyZoom();
+    notifyInnerResize();
+  }
+
+  function resetGameFrameStyles() {
+    zoomLevel = 1;
+    els.game.style.transform = "";
+    els.game.style.transformOrigin = "top left";
+    els.game.style.width = "100%";
+    els.game.style.height = "100%";
+  }
+
+  function exitPointerLockSafe() {
+    try { document.exitPointerLock && document.exitPointerLock(); } catch {}
+    try {
+      const win = els.game.contentWindow;
+      if (win && win.document && win.document.exitPointerLock) {
+        win.document.exitPointerLock();
+      }
+    } catch {}
+  }
+
+  function clearGame() {
+    exitPointerLockSafe();
+
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+    }
+
+    els.game.removeAttribute("srcdoc");
+    els.game.classList.remove("ready");
+    els.game.src = "about:blank";
+    resetGameFrameStyles();
+  }
+
+  function goHome() {
+    currentLoadToken++;
+    clearGame();
+    els.controls.hidden = true;
+    els.controls.classList.remove("collapsed");
+    els.launcherOverlay.hidden = false;
+    els.loadingView.hidden = true;
+  }
+
+  function showGameUI() {
+    els.launcherOverlay.hidden = true;
+    els.game.classList.add("ready");
+
+    els.controls.hidden = false;
+    els.controls.classList.remove("collapsed");
+
+    requestAnimationFrame(() => {
+      nudgeGameSize();
+      setTimeout(nudgeGameSize, 120);
+      setTimeout(nudgeGameSize, 480);
+      setTimeout(nudgeGameSize, 1400);
+    });
+
+    if (currentVersion && currentVersion.id === "relaria-v1") {
+      setTimeout(() => {
+        showToast("If the start button is too low, press the − zoom-out button.");
+      }, 800);
+    }
+  }
+
+  function notifyInnerResize() {
+    try {
+      const win = els.game.contentWindow;
+      if (!win) return;
+
+      win.focus();
+      win.dispatchEvent(new Event("resize"));
+      win.dispatchEvent(new Event("orientationchange"));
+
+      if (win.document) {
+        win.document.dispatchEvent(new Event("resize"));
+        win.document.dispatchEvent(new Event("visibilitychange"));
+      }
+    } catch {
+      // Cross-origin iframes cannot be controlled directly.
+    }
+  }
+
+  function nudgeGameSize() {
+    const base = 100 / zoomLevel;
+    els.game.style.width = `calc(${base}% - 1px)`;
+    els.game.style.height = `calc(${base}% - 1px)`;
+
+    requestAnimationFrame(() => {
+      applyZoom();
+      notifyInnerResize();
+    });
+  }
+
+  function waitForIframeLoad(timeoutMs = 90000) {
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        cleanup();
+        reject(new Error("Iframe load timeout."));
+      }, timeoutMs);
+
+      function onLoad() {
+        cleanup();
+        resolve();
+      }
+
+      function onError() {
+        cleanup();
+        reject(new Error("Iframe failed to load."));
+      }
+
+      function cleanup() {
+        clearTimeout(timeout);
+        els.game.removeEventListener("load", onLoad);
+        els.game.removeEventListener("error", onError);
+      }
+
+      els.game.addEventListener("load", onLoad, { once: true });
+      els.game.addEventListener("error", onError, { once: true });
+    });
+  }
+
+  function loadScriptOnce(src) {
+    if (loadedScripts.has(src)) return loadedScripts.get(src);
+
+    const promise = new Promise((resolve, reject) => {
+      const existing = document.querySelector(`script[src="${src}"]`);
+      if (existing) {
+        resolve();
+        return;
+      }
+
+      const script = document.createElement("script");
+      script.src = src;
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error(`Failed to load script: ${src}`));
+      document.head.appendChild(script);
+    });
+
+    loadedScripts.set(src, promise);
+    return promise;
+  }
+
+  function buildCompatShim() {
+    const css =
+      '<style id="qlauncher-shim">' +
+      "html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#000}" +
+      "canvas{display:block}" +
+      "</style>";
+
+    const js =
+      "(function(){" +
+      "function dispatchResize(){" +
+      "try{" +
+      'window.dispatchEvent(new Event("resize"));' +
+      'window.dispatchEvent(new Event("orientationchange"));' +
+      "}catch(e){}" +
+      "}" +
+      "function schedule(){" +
+      "dispatchResize();" +
+      "setTimeout(dispatchResize,60);" +
+      "setTimeout(dispatchResize,240);" +
+      "setTimeout(dispatchResize,900);" +
+      "setTimeout(dispatchResize,2200);" +
+      "}" +
+      "window.addEventListener('keydown',function(e){" +
+      "if(e.ctrlKey&&e.shiftKey&&(e.code==='KeyL'||e.key==='L'||e.key==='l')){" +
+      "try{parent.postMessage({qlauncher:'home'},'*');}catch(err){}" +
+      "}" +
+      "},true);" +
+      'if(document.readyState==="complete"){schedule();}' +
+      "else{" +
+      'window.addEventListener("load",schedule,{once:true});' +
+      "}" +
+      'window.addEventListener("DOMContentLoaded",schedule,{once:true});' +
+      "})();";
+
+    return css + "<scr" + "ipt>" + js + "</scr" + "ipt>";
+  }
+
+  async function addCompatShim(blob) {
+    try {
+      const text = await blob.text();
+
+      if (!/<html/i.test(text)) return blob;
+      if (text.includes("qlauncher-shim")) return blob;
+
+      const shim = buildCompatShim();
+      let patched = text;
+
+      if (/<\/head>/i.test(patched)) {
+        patched = patched.replace(/<\/head>/i, shim + "</head>");
+      } else if (/<body[^>]*>/i.test(patched)) {
+        patched = patched.replace(/<body[^>]*>/i, (match) => {
+          return "<head>" + shim + "</head>" + match;
+        });
+      } else {
+        patched = shim + patched;
+      }
+
+      return new Blob([patched], { type: "text/html;charset=utf-8" });
+    } catch {
+      return blob;
+    }
+  }
+
+  async function fetchWithProgress(url) {
+    const response = await fetch(url, { cache: "no-store", credentials: "omit" });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} for ${url}`);
+    }
+
+    const contentLengthHeader = response.headers.get("content-length");
+    const contentLength = contentLengthHeader ? Number(contentLengthHeader) : 0;
+
+    if (!response.body) {
+      const text = await response.text();
+      updateProgress(100);
+      return new Blob([text], { type: "text/html;charset=utf-8" });
+    }
+
+    const reader = response.body.getReader();
+    const chunks = [];
+    let received = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      chunks.push(value);
+      received += value.byteLength;
+
+      if (contentLength > 0) {
+        updateProgress((received / contentLength) * 100);
+      } else {
+        updateProgress(Math.min(90, 25 + received / 65536));
+      }
+    }
+
+    updateProgress(100);
+    return new Blob(chunks, { type: "text/html;charset=utf-8" });
+  }
+
+  async function fetchArrayBufferWithProgress(url, startPercent, endPercent) {
+    const response = await fetch(url, { cache: "no-store", credentials: "omit" });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} for ${url}`);
+    }
+
+    const contentLengthHeader = response.headers.get("content-length");
+    const contentLength = contentLengthHeader ? Number(contentLengthHeader) : 0;
+
+    if (!response.body) {
+      const buffer = await response.arrayBuffer();
+      updateProgress(endPercent);
+      return buffer;
+    }
+
+    const reader = response.body.getReader();
+    const chunks = [];
+    let received = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      chunks.push(value);
+      received += value.byteLength;
+
+      if (contentLength > 0) {
+        updateProgress(startPercent + (received / contentLength) * (endPercent - startPercent));
+      } else {
+        updateProgress(startPercent + Math.min(endPercent - startPercent, received / 65536));
+      }
+    }
+
+    const blob = new Blob(chunks);
+    return await blob.arrayBuffer();
+  }
+
+  async function fetchArrayBufferFirstAvailable(urls, startPercent, endPercent) {
+    let lastError = null;
+
+    for (const url of urls) {
+      try {
+        setStatus(`Downloading official source archive from:\n${url}`);
+        return await fetchArrayBufferWithProgress(url, startPercent, endPercent);
+      } catch (error) {
+        lastError = error;
+        console.warn("ZIP mirror failed:", url, error);
+      }
+    }
+
+    throw lastError || new Error("All ZIP mirrors failed.");
+  }
+
+  async function tryGetCachedBlob(url) {
+    if (!("caches" in window)) return null;
+
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      const cachedResponse = await cache.match(url);
+      if (!cachedResponse) return null;
+      return await cachedResponse.blob();
+    } catch {
+      return null;
+    }
+  }
+
+  async function saveBlobToCache(url, blob) {
+    if (!("caches" in window)) return;
+
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(
+        url,
+        new Response(blob, {
+          status: 200,
+          headers: { "Content-Type": "text/html;charset=utf-8" }
+        })
+      );
+    } catch {
+      // Cache is optional.
+    }
+  }
+
+  async function fetchFirstAvailable(urls) {
+    let lastError = null;
+
+    for (const url of urls) {
+      try {
+        setStatus(`Fetching official build from:\n${url}`);
+        return await fetchWithProgress(url);
+      } catch (error) {
+        lastError = error;
+        console.warn("Mirror failed:", url, error);
+      }
+    }
+
+    throw lastError || new Error("All mirrors failed.");
+  }
+
+  function mountBlob(blob) {
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+    }
+
+    objectUrl = URL.createObjectURL(blob);
+    els.game.removeAttribute("srcdoc");
+    els.game.src = objectUrl;
+  }
+
+  async function launchSingleFile(version, token) {
+    showLoadingView();
+    els.loadingTitle.textContent = version.name;
+    els.loadingDescription.textContent = version.description + (version.launchHint ? `\n\n${version.launchHint}` : "");
+    setStatus("Preparing single-file build…");
+    updateProgress(0);
+
+    try {
+      let blob = null;
+
+      for (const url of version.urls) {
+        blob = await tryGetCachedBlob(url);
+        if (blob) {
+          setStatus("Loaded cached official build.");
+          updateProgress(100);
+          break;
+        }
+      }
+
+      if (!blob) {
+        blob = await fetchFirstAvailable(version.urls);
+        await saveBlobToCache(version.urls[0], blob);
+      }
+
+      if (token !== currentLoadToken) return;
+
+      blob = await addCompatShim(blob);
+
+      if (token !== currentLoadToken) return;
+
+      mountBlob(blob);
+      await waitForIframeLoad();
+
+      if (token !== currentLoadToken) return;
+
+      showGameUI();
+    } catch (error) {
+      console.error(error);
+      if (token !== currentLoadToken) return;
+
+      setStatus(
+        "Could not stream this version automatically.\n" +
+        "Use the direct repository link below.",
+        "error"
+      );
+
+      els.directLink.href = version.repoUrl;
+      els.directLink.textContent = "Open official repository";
+      els.directLink.hidden = false;
+    }
+  }
+
+  async function launchExternal(version, token) {
+    showLoadingView();
+    els.loadingTitle.textContent = version.name;
+    els.loadingDescription.textContent = version.description + (version.launchHint ? `\n\n${version.launchHint}` : "");
+    setStatus(`Streaming external build:\n${version.launchUrl}`);
+    updateProgress(35);
+
+    try {
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+      }
+
+      els.game.removeAttribute("srcdoc");
+      els.game.src = version.launchUrl;
+      updateProgress(70);
+      await waitForIframeLoad(120000);
+
+      if (token !== currentLoadToken) return;
+
+      updateProgress(100);
+      showGameUI();
+    } catch (error) {
+      console.error(error);
+      if (token !== currentLoadToken) return;
+
+      setStatus(
+        "The external embed did not report successful loading.\n" +
+        "It may still be loading slowly, or embedding may be restricted.",
+        "warn"
+      );
+
+      els.directLink.href = version.repoUrl;
+      els.directLink.textContent = version.directLabel || "Open original source";
+      els.directLink.hidden = false;
+    }
+  }
+
+  async function buildV2OpenHTML() {
+    await loadScriptOnce(JSZIP_URL);
+    await loadScriptOnce(TYPESCRIPT_URL);
+
+    updateProgress(8);
+    const buffer = await fetchArrayBufferFirstAvailable(V2_OPEN_ZIP_URLS, 8, 38);
+
+    setStatus("Extracting official V2-Open source archive…");
+    updateProgress(42);
+
+    const zip = await JSZip.loadAsync(buffer);
+    const entries = {};
+
+    zip.forEach((path, entry) => {
+      entries[path] = entry;
+    });
+
+    const mainKey = Object.keys(entries).find((path) => path.endsWith("src/main.tsx"));
+    if (!mainKey) {
+      throw new Error("Could not find src/main.tsx inside the official V2-Open ZIP.");
+    }
+
+    const prefix = mainKey.slice(0, mainKey.indexOf("src/main.tsx"));
+
+    async function readRelative(relPath) {
+      const entry = entries[prefix + relPath];
+      if (!entry) return null;
+      return await entry.async("string");
+    }
+
+    const escapedSlash = String.fromCharCode(92) + "/";
+
+    const cssRaw = (await readRelative("src/index.css")) || "";
+    const css = cssRaw
+      .replace(/@import\s+["']tailwindcss["'];?/g, "")
+      .replace(/<\/style/gi, "<" + escapedSlash + "style");
+
+    setStatus("Transpiling V2-Open TypeScript source in-browser…");
+    updateProgress(48);
+
+    const moduleMap = {};
+    const moduleKeys = Object.keys(entries).filter((path) => {
+      return path.startsWith(prefix) &&
+        (path.endsWith(".ts") || path.endsWith(".tsx")) &&
+        !path.endsWith("vite.config.ts");
+    });
+
+    let completed = 0;
+
+    for (const fullPath of moduleKeys) {
+      const relPath = fullPath.slice(prefix.length);
+      const source = await entries[fullPath].async("string");
+
+      const result = ts.transpileModule(source, {
+        fileName: relPath,
+        compilerOptions: {
+          jsx: ts.JsxEmit.ReactJSX || ts.JsxEmit.React,
+          jsxImportSource: "react",
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+          esModuleInterop: true,
+          allowJs: true,
+          resolveJsonModule: true
+        }
+      });
+
+      moduleMap[relPath] = result.outputText;
+      completed++;
+
+      updateProgress(48 + (completed / moduleKeys.length) * 38);
+
+      if (completed % 3 === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    }
+
+    if (!moduleMap["src/main.tsx"]) {
+      throw new Error("V2-Open transpile finished but src/main.tsx module is missing.");
+    }
+
+    setStatus("Preparing direct V2-Open runtime…");
+    updateProgress(92);
+
+    const modulesJson = JSON.stringify(moduleMap).replace(/<\//g, "<" + escapedSlash);
+
+    const runtimeJs = `
+(async () => {
+  const errorBox = (message) => {
+    const pre = document.createElement('pre');
+    pre.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9999;background:#300;color:#ffb4b4;padding:12px;border-radius:10px;font-size:12px;max-width:80vw;overflow:auto;';
+    pre.textContent = String(message);
+    document.body.appendChild(pre);
+  };
+
+  try {
+    const [
+      React,
+      ReactDOMClient,
+      THREE,
+      clsx,
+      tailwindMerge,
+      lucideReact,
+      jsxRuntimeMaybe,
+      jsxDevRuntimeMaybe
+    ] = await Promise.all([
+      import('https://esm.sh/react@19.2.6'),
+      import('https://esm.sh/react-dom@19.2.6/client?deps=react@19.2.6'),
+      import('https://esm.sh/three@0.184.0'),
+      import('https://esm.sh/clsx@2.1.1'),
+      import('https://esm.sh/tailwind-merge@3.4.0'),
+      import('https://esm.sh/lucide-react@latest?deps=react@19.2.6')
+        .catch(() => import('https://esm.sh/lucide-react?deps=react@19.2.6')),
+      import('https://esm.sh/react@19.2.6/jsx-runtime?deps=react@19.2.6')
+        .catch(() => null),
+      import('https://esm.sh/react@19.2.6/jsx-dev-runtime?deps=react@19.2.6')
+        .catch(() => null)
+    ]);
+
+    function ensureDefault(moduleNamespace) {
+      const copy = Object.assign({}, moduleNamespace);
+      try { copy.default = copy; } catch {}
+      return copy;
+    }
+
+    const jsxRuntimeFallback = {
+      jsx: (type, props, key) => {
+        const finalProps = key === undefined ? props : Object.assign({ key }, props);
+        return React.createElement(type, finalProps);
+      },
+      jsxs: (type, props, key) => {
+        const finalProps = key === undefined ? props : Object.assign({ key }, props);
+        return React.createElement(type, finalProps);
+      },
+      Fragment: React.Fragment
+    };
+
+    const jsxRuntime = ensureDefault(jsxRuntimeMaybe || jsxRuntimeFallback);
+    const jsxDevRuntime = ensureDefault(jsxDevRuntimeMaybe || jsxRuntime);
+
+    globalThis.React = React;
+    globalThis.ReactDOM = ReactDOMClient;
+
+    const externals = {
+      'react': React,
+      'react/jsx-runtime': jsxRuntime,
+      'react/jsx-dev-runtime': jsxDevRuntime,
+      'react-dom/client': ReactDOMClient,
+      'three': THREE,
+      'clsx': clsx,
+      'tailwind-merge': tailwindMerge,
+      'lucide-react': lucideReact
+    };
+
+    const modules = JSON.parse(document.getElementById('modules').textContent);
+    const cache = Object.create(null);
+
+    function resolve(spec, fromPath) {
+      if (!spec.startsWith('.')) return spec;
+
+      const dirParts = fromPath.split('/').slice(0, -1);
+      const combined = dirParts.concat(spec.split('/'));
+      const out = [];
+
+      for (const part of combined) {
+        if (part === '.' || part === '') continue;
+        if (part === '..') out.pop();
+        else out.push(part);
+      }
+
+      const target = out.join('/');
+      const candidates = [
+        target,
+        target + '.tsx',
+        target + '.ts',
+        target + '.css',
+        target + '/index.tsx',
+        target + '/index.ts'
+      ];
+
+      for (const candidate of candidates) {
+        if (candidate.endsWith('.css') || modules[candidate] !== undefined) {
+          return candidate;
+        }
+      }
+
+      throw new Error('Cannot resolve ' + spec + ' from ' + fromPath);
+    }
+
+    function makeRequire(fromPath) {
+      return function require(spec) {
+        if (spec.endsWith('.css')) return {};
+
+        if (externals[spec]) return externals[spec];
+
+        const resolved = resolve(spec, fromPath);
+
+        if (externals[resolved]) return externals[resolved];
+        if (resolved.endsWith('.css')) return {};
+
+        return loadModule(resolved);
+      };
+    }
+
+    function loadModule(path) {
+      if (path.endsWith('.css')) return {};
+
+      if (cache[path]) return cache[path].exports;
+
+      const code = modules[path];
+      if (code === undefined) throw new Error('Missing module: ' + path);
+
+      const module = { exports: {} };
+      cache[path] = module;
+
+      try {
+        new Function('module', 'exports', 'require', code)(
+          module,
+          module.exports,
+          makeRequire(path)
+        );
+      } catch (error) {
+        delete cache[path];
+        throw error;
+      }
+
+      return module.exports;
+    }
+
+    loadModule('src/main.tsx');
+
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 250);
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 1000);
+  } catch (error) {
+    errorBox(error && error.stack ? error.stack : error);
+  }
+})();
+`;
+
+    const htmlParts = [
+      "<!doctype html>",
+      '<html lang="en">',
+      "<head>",
+      '<meta charset="UTF-8" />',
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />',
+      "<title>Relaria V2-Open — by Quabiccu</title>",
+      "<!--",
+      "Relaria V2-Open direct QLauncher build",
+      "Original source: Copyright (c) 2026 Quabiccu",
+      "MIT License where provided by the original repository.",
+      "-->",
+      '<script src="https://cdn.tailwindcss.com"></scr' + "ipt>",
+      "<style>",
+      "html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#0f0f0f}",
+      "canvas{display:block}",
+      css,
+      "</style>",
+      "</head>",
+      '<body class="overflow-hidden select-none bg-[#0f0f0f] text-white font-sans m-0 p-0 touch-none">',
+      '<div id="root" class="w-full h-full absolute inset-0"></div>',
+      '<script id="modules" type="application/json">',
+      modulesJson,
+      "</scr" + "ipt>",
+      '<script type="module">',
+      runtimeJs,
+      "</scr" + "ipt>",
+      "</body>",
+      "</html>"
+    ];
+
+    updateProgress(100);
+    return htmlParts.join("");
+  }
+
+  async function launchV2Open(token) {
+    showLoadingView();
+    els.loadingTitle.textContent = "Relaria V2-Open";
+    els.loadingDescription.textContent =
+      "Experimental direct runner. It downloads the official source ZIP, transpiles it in-browser with the modern React JSX runtime, and boots the game.";
+    setStatus("Starting V2-Open direct runner…");
+    updateProgress(2);
+
+    try {
+      const html = await buildV2OpenHTML();
+
+      if (token !== currentLoadToken) return;
+
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+      }
+
+      els.game.removeAttribute("src");
+      els.game.srcdoc = html;
+
+      await waitForIframeLoad(120000);
+
+      if (token !== currentLoadToken) return;
+
+      showGameUI();
+    } catch (error) {
+      console.error(error);
+      if (token !== currentLoadToken) return;
+
+      setStatus(
+        "Direct V2-Open runner failed.\n" +
+        "This can happen if CDN dependencies are blocked or the source uses a newer syntax.\n" +
+        "Use StackBlitz below as the reliable fallback.",
+        "error"
+      );
+
+      els.directLink.href = VERSIONS.find((v) => v.id === "relaria-v2-open").stackblitzUrl;
+      els.directLink.textContent = "Open V2-Open in StackBlitz";
+      els.directLink.hidden = false;
+    }
+  }
+
+  function launchVersion(version) {
+    currentLoadToken++;
+    const token = currentLoadToken;
+    currentVersion = version;
+
+    clearGame();
+    els.controls.hidden = true;
+
+    zoomLevel = version.defaultZoom || 1;
+    applyZoom();
+
+    if (version.type === "v2open") {
+      launchV2Open(token);
+    } else if (version.type === "codepen") {
+      launchExternal(version, token);
+    } else if (version.type === "single-file") {
+      launchSingleFile(version, token);
+    }
+  }
+
+  function renderCards() {
+    els.cards.innerHTML = "";
+
+    VERSIONS.forEach((version) => {
+      const card = document.createElement("article");
+      card.className = "card";
+
+      const top = document.createElement("div");
+      top.className = "cardTop";
+
+      const icon = document.createElement("div");
+      icon.className = "cardIcon";
+      icon.textContent = version.icon || "📦";
+
+      const title = document.createElement("h2");
+      title.textContent = version.name;
+
+      top.appendChild(icon);
+      top.appendChild(title);
+
+      const badges = document.createElement("div");
+      badges.className = "badges";
+
+      version.badges.forEach((badgeText) => {
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        if (version.id === "relaria-v2-open" && badgeText === "Direct runner") badge.classList.add("warn");
+        if (version.id === "relaria-v2-15" && badgeText === "Latest Relaria") badge.classList.add("good");
+        badge.textContent = badgeText;
+        badges.appendChild(badge);
+      });
+
+      const source = document.createElement("div");
+      source.className = "badge";
+      source.textContent = version.sourceLabel;
+      badges.appendChild(source);
+
+      const desc = document.createElement("p");
+      desc.className = "desc";
+      desc.textContent = version.description;
+
+      const actions = document.createElement("div");
+      actions.className = "cardActions";
+
+      const launchBtn = document.createElement("button");
+      launchBtn.className = "primary";
+      launchBtn.textContent = "Launch";
+      launchBtn.addEventListener("click", () => launchVersion(version));
+
+      actions.appendChild(launchBtn);
+
+      if (version.altLaunchUrl) {
+        const altBtn = document.createElement("button");
+        altBtn.textContent = version.altLabel || "Launch alternate";
+        altBtn.addEventListener("click", () => {
+          launchVersion({
+            ...version,
+            launchUrl: version.altLaunchUrl,
+            defaultZoom: version.altDefaultZoom || 1
+          });
+        });
+        actions.appendChild(altBtn);
+      }
+
+      const repoLink = document.createElement("a");
+      repoLink.className = "linkButton";
+      repoLink.href = version.repoUrl;
+      repoLink.target = "_blank";
+      repoLink.rel = "noopener noreferrer";
+      repoLink.textContent = version.type === "codepen" ? "CodePen" : "Source";
+
+      actions.appendChild(repoLink);
+
+      card.appendChild(top);
+      card.appendChild(badges);
+      card.appendChild(desc);
+      card.appendChild(actions);
+
+      els.cards.appendChild(card);
+    });
+  }
+
+  function openLicense() {
+    els.licenseModal.hidden = false;
+  }
+
+  function closeLicense() {
+    els.licenseModal.hidden = true;
+  }
+
+  els.cancelLoadBtn.addEventListener("click", goHome);
+  els.homeBtn.addEventListener("click", goHome);
+
+  els.zoomOutBtn.addEventListener("click", () => setZoom(zoomLevel - 0.1));
+  els.zoomInBtn.addEventListener("click", () => setZoom(zoomLevel + 0.1));
+
+  els.fixViewBtn.addEventListener("click", () => {
+    nudgeGameSize();
+    setTimeout(nudgeGameSize, 150);
+    setTimeout(nudgeGameSize, 650);
+  });
+
+  els.hideMenuBtn.addEventListener("click", () => {
+    els.controls.classList.add("collapsed");
+  });
+
+  els.menuToggle.addEventListener("click", () => {
+    els.controls.classList.remove("collapsed");
+  });
+
+  els.licenseOpenBtn.addEventListener("click", openLicense);
+  els.controlsLicenseBtn.addEventListener("click", openLicense);
+  els.licenseCloseBtn.addEventListener("click", closeLicense);
+
+  els.licenseModal.addEventListener("click", (event) => {
+    if (event.target === els.licenseModal) closeLicense();
+  });
+
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !els.licenseModal.hidden) {
+      closeLicense();
+    }
+  });
+
+  window.addEventListener("message", (event) => {
+    if (event.data && event.data.qlauncher === "home") {
+      if (els.launcherOverlay.hidden) {
+        goHome();
+      }
+    }
+  });
+
+  renderCards();
+  els.loadingView.hidden = true;
+  setStatus("");
+</script>
+</body>
+</html>
